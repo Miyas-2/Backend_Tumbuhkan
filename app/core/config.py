@@ -2,19 +2,27 @@ from pydantic_settings import BaseSettings
 from functools import lru_cache
 
 class Settings(BaseSettings):
-    # Database
-    MYSQL_HOST: str
-    MYSQL_PORT: int = 3306
-    MYSQL_USER: str
-    MYSQL_PASSWORD: str
-    MYSQL_DATABASE: str
+    # Database - PostgreSQL
+    DB_HOST: str
+    DB_PORT: int = 5432
+    DB_USER: str
+    DB_PASSWORD: str
+    DB_NAME: str
     
     # MQTT
     MQTT_BROKER: str
     MQTT_PORT: int
-    MQTT_TOPIC_SENSOR: str
-    MQTT_TOPIC_ACTUATOR: str
     MQTT_SAVE_INTERVAL: int
+    
+    # MQTT Topics (sesuai ESP32)
+    MQTT_TOPIC_SENSOR: str = "tumbuhkan/sensor/data"
+    MQTT_TOPIC_RELAY_CONTROL: str = "tumbuhkan/relay/control"
+    MQTT_TOPIC_RELAY_STATUS: str = "tumbuhkan/relay/status"
+    MQTT_TOPIC_PH_CALIBRATION: str = "tumbuhkan/ph/calibration"
+    MQTT_TOPIC_TDS_CALIBRATION: str = "tumbuhkan/tds/calibration"
+    
+    # Growth Detection Settings
+    GROWTH_CAPTURE_INTERVAL_HOURS: int = 6  # How often to save growth stage
     
     # AI Services
     GEMINI_API_KEY: str
@@ -34,7 +42,7 @@ class Settings(BaseSettings):
     
     @property
     def DATABASE_URL(self) -> str:
-        return f"mysql+aiomysql://{self.MYSQL_USER}:{self.MYSQL_PASSWORD}@{self.MYSQL_HOST}:{self.MYSQL_PORT}/{self.MYSQL_DATABASE}"
+        return f"postgresql+asyncpg://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
     
     class Config:
         env_file = ".env"

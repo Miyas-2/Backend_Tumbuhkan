@@ -1,16 +1,39 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.repositories.sensor_repo import SensorRepository
-from app.models.schemas.sensor import SensorResponse
+from app.models.schemas.sensor import SensorResponse, SensorData, SensorSummary
+from app.services.mqtt_service import mqtt_service
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Optional, Literal
 
 router = APIRouter()
 
+@router.get("/live")
+async def get_live_sensor():
+    """Get real-time sensor data from MQTT memory (not database)
+    
+    Data ini langsung dari ESP32 via MQTT, belum disimpan ke database.
+    Untuk data yang sudah tersimpan, gunakan /latest atau /history.
+    """
+    sensor = mqtt_service.get_latest_sensor()
+    
+    if not sensor:
+        return {
+            "status": "no_data",
+            "message": "No sensor data received yet from ESP32",
+            "data": None
+        }
+    
+    return {
+        "status": "success",
+        "message": "Live sensor data from MQTT",
+        "data": sensor.model_dump()
+    }
+
 @router.get("/latest", response_model=SensorResponse)
 async def get_latest_sensor(db: AsyncSession = Depends(get_db)):
-    """Get latest sensor reading"""
+    """Get latest sensor reading from database"""
     repo = SensorRepository(db)
     sensor = await repo.get_latest()
     
@@ -31,6 +54,24 @@ async def get_sensor_history(
     repo = SensorRepository(db)
     sensors = await repo.get_history(start_date, end_date, limit, offset)
     return sensors
+
+@router.get("/summary", response_model=List[SensorSummary])
+async def get_sensor_summary(
+    period: Literal["day", "week", "month"] = Query("day", description="Aggregation period"),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get aggregated sensor data for Dashboard charts
+    
+    Returns averaged sensor values grouped by time bucket:
+    - **day**: Last 24 hours, grouped by 10 minutes (~144 data points)
+    - **week**: Last 7 days, grouped by 4 hours (~42 data points)
+    - **month**: Last 30 days, grouped by 1 day (~30 data points)
+    
+    Use this for Flutter/Web dashboard charts.
+    """
+    repo = SensorRepository(db)
+    data = await repo.get_aggregated_history(period)
+    return data
 
 @router.get("/{sensor_id}", response_model=SensorResponse)
 async def get_sensor_by_id(sensor_id: int, db: AsyncSession = Depends(get_db)):
