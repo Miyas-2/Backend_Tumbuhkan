@@ -91,9 +91,9 @@ class AutomationService:
                     await self._update_targets_from_growth()
                     
                     # 3. Run Logic
-                    await self._control_environment(sensor_data)
+                    # await self._control_environment(sensor_data)
                     await self._control_ph(sensor_data)
-                    await self._control_nutrients(sensor_data)
+                    # await self._control_nutrients(sensor_data)
                 
                 await asyncio.sleep(5) # Run check every 5 seconds
                 
